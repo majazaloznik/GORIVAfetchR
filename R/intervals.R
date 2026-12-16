@@ -1,0 +1,145 @@
+#' Timezone of goriva.si timestamps (local wall-clock time, CET/CEST)
+#' @keywords internal
+goriva_tz <- "Europe/Ljubljana"
+
+#' Prices below this are distributor placeholders (e.g. 0.001), not prices
+#' @export
+GORIVA_MIN_PRICE <- 0.5
+
+#' Download the yearly price-interval CSV from goriva.si
+#'
+#' The file is regenerated nightly and holds every price interval of the year
+#' for every station and fuel. Intervals with an empty price mean the fuel was
+#' not sold; an empty \code{active_to} means the interval is still open.
+#'
+#' @param year integer year, e.g. 2026
+#' @return data frame of intervals, see \code{\link{goriva_parse_intervals}}
+#' @export
+goriva_get_intervals <- function(year) {
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path), add = TRUE)
+  goriva_request(paste0("media/cene/", year, ".csv")) |>
+    httr2::req_perform(path = path)
+  data.table::fread(path, sep = ";", colClasses = "character",
+                    na.strings = "", encoding = "UTF-8") |>
+    goriva_parse_intervals()
+}
+
+#' Download and combine the interval files for several years
+#'
+#' Open intervals at the end of one year's file are closed by the station's
+#' next interval in the following year's file.
+#'
+#' @param years integer vector of years
+#' @return data frame of intervals, sorted by station, fuel and start time
+#' @export
+goriva_get_history <- function(years) {
+  lapply(sort(years), goriva_get_intervals) |>
+    (\(l) do.call(rbind, l))() |>
+    goriva_close_open_intervals()
+}
+
+#' Parse and validate the raw goriva.si interval CSV
+#'
+#' Fails if the columns differ from the expected set or if any timestamp or
+#' price fails to parse. Times are parsed as Europe/Ljubljana wall-clock time.
+#'
+#' @param df data frame as read by \code{data.table::fread} with all columns
+#'   as character and empty strings as \code{NA}
+#' @return data frame with columns \code{station_id}, \code{station_name},
+#'   \code{franchise}, \code{fuel}, \code{from}, \code{to} (POSIXct,
+#'   \code{NA} = open) and \code{price} (numeric, \code{NA} = not sold)
+#' @keywords internal
+goriva_parse_intervals <- function(df) {
+  expected <- c("id", "place__franchise__name", "place__name", "place__id",
+                "fuel__code", "active_from", "active_to", "price")
+  if (!identical(names(df), expected)) {
+    stop("Unexpected goriva.si CSV columns: ", paste(names(df), collapse = ", "),
+         call. = FALSE)
+  }
+  fmt <- "%Y-%m-%d %H:%M:%S"
+  out <- data.frame(
+    station_id   = df$place__id,
+    station_name = df$place__name,
+    franchise    = df$place__franchise__name,
+    fuel         = df$fuel__code,
+    from         = as.POSIXct(df$active_from, tz = goriva_tz, format = fmt),
+    to           = as.POSIXct(df$active_to, tz = goriva_tz, format = fmt),
+    price        = suppressWarnings(as.numeric(df$price))
+  )
+  if (anyNA(out$from) || anyNA(out$station_id) || anyNA(out$fuel)) {
+    stop("Missing or unparseable station, fuel or active_from", call. = FALSE)
+  }
+  if (any(is.na(out$to) & !is.na(df$active_to))) {
+    stop("Unparseable active_to values", call. = FALSE)
+  }
+  if (any(is.na(out$price) & !is.na(df$price))) {
+    stop("Unparseable price values", call. = FALSE)
+  }
+  out
+}
+
+#' Close open intervals that are followed by a later interval
+#'
+#' An interval with no end that is not the last for its station and fuel
+#' (this happens at year boundaries) is closed at the start of the next one.
+#' Fails if any intervals overlap.
+#'
+#' @param intervals data frame from \code{\link{goriva_parse_intervals}}
+#' @return the same data frame, sorted by station, fuel and \code{from}
+#' @keywords internal
+goriva_close_open_intervals <- function(intervals) {
+  x <- intervals[order(intervals$station_id, intervals$fuel, intervals$from), ]
+  n <- nrow(x)
+  nxt <- c(seq_len(n)[-1], NA)
+  same_key <- c(x$station_id[-1] == x$station_id[-n] & x$fuel[-1] == x$fuel[-n], FALSE)
+  same_key[is.na(same_key)] <- FALSE
+  next_from <- x$from[nxt]
+  overlap <- same_key & !is.na(x$to) & x$to > next_from
+  if (any(overlap)) {
+    stop(sum(overlap), " overlapping price intervals, e.g. station ",
+         x$station_id[which(overlap)[1]], ", fuel ", x$fuel[which(overlap)[1]],
+         call. = FALSE)
+  }
+  fix <- same_key & is.na(x$to)
+  x$to[fix] <- next_from[fix]
+  rownames(x) <- NULL
+  x
+}
+
+#' Daily prices from price intervals
+#'
+#' The daily value is the price in force at a fixed local time on each day.
+#' Intervals include their start and exclude their end. Fuels not sold at
+#' that time are omitted, and placeholder prices below \code{min_price} are
+#' dropped with a message.
+#'
+#' @param intervals data frame from \code{\link{goriva_get_history}}
+#' @param dates Date vector of days to compute
+#' @param at local time of day, "HH:MM:SS"
+#' @param min_price prices below this are treated as placeholders
+#' @return data frame with \code{station_id}, \code{fuel}, \code{period_id}
+#'   ("YYYY-MM-DD") and \code{value}
+#' @export
+intervals_to_daily <- function(intervals, dates, at = "12:00:00",
+                               min_price = GORIVA_MIN_PRICE) {
+  dates <- as.Date(dates)
+  out <- lapply(seq_along(dates), \(i) {
+    t <- as.POSIXct(paste(dates[i], at), tz = goriva_tz)
+    hit <- intervals$from <= t & (is.na(intervals$to) | intervals$to > t)
+    if (!any(hit)) {
+      stop("No price intervals cover ", format(t, usetz = TRUE),
+           "; is the previous year's file needed?", call. = FALSE)
+    }
+    x <- intervals[hit & !is.na(intervals$price), c("station_id", "fuel", "price")]
+    x$period_id <- format(dates[i])
+    x
+  }) |>
+    (\(l) do.call(rbind, l))()
+  low <- out$price < min_price
+  if (any(low)) message("Dropped ", sum(low), " placeholder prices below ", min_price)
+  out <- out[!low, ]
+  rownames(out) <- NULL
+  data.frame(station_id = out$station_id, fuel = out$fuel,
+             period_id = out$period_id, value = out$price)
+}
