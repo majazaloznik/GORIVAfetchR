@@ -6,39 +6,41 @@ goriva_tz <- "Europe/Ljubljana"
 #' @export
 GORIVA_MIN_PRICE <- 0.5
 
-#' Download the yearly price-interval CSV from goriva.si
-#'
-#' The file is regenerated nightly and holds every price interval of the year
-#' for every station and fuel. Intervals with an empty price mean the fuel was
-#' not sold; an empty \code{active_to} means the interval is still open.
-#'
-#' @param year integer year, e.g. 2026
-#' @return data frame of intervals, see \code{\link{goriva_parse_intervals}}
-#' @export
 goriva_get_intervals <- function(year) {
   path <- tempfile(fileext = ".csv")
   on.exit(unlink(path), add = TRUE)
-  goriva_request(paste0("media/cene/", year, ".csv")) |>
+  resp <- goriva_request(paste0("media/cene/", year, ".csv")) |>
     httr2::req_perform(path = path)
-  data.table::fread(path, sep = ";", colClasses = "character",
-                    na.strings = "", encoding = "UTF-8") |>
+  out <- data.table::fread(path, sep = ";", colClasses = "character",
+                           na.strings = "", encoding = "UTF-8") |>
     goriva_parse_intervals()
+  lm <- httr2::resp_header(resp, "last-modified")
+  if (is.null(lm)) stop("goriva.si CSV for ", year, " has no Last-Modified header",
+                        call. = FALSE)
+  attr(out, "generated") <- curl::parse_date(lm)
+  out
 }
 
-#' Download and combine the interval files for several years
-#'
-#' Open intervals at the end of one year's file are closed by the station's
-#' next interval in the following year's file.
-#'
-#' @param years integer vector of years
-#' @return data frame of intervals, sorted by station, fuel and start time
-#' @export
 goriva_get_history <- function(years) {
-  lapply(sort(years), goriva_get_intervals) |>
-    (\(l) do.call(rbind, l))() |>
-    goriva_close_open_intervals()
+  l <- lapply(sort(years), goriva_get_intervals)
+  out <- do.call(rbind, l) |> goriva_close_open_intervals()
+  attr(out, "generated") <- attr(l[[length(l)]], "generated")
+  out
 }
 
+#' Last day whose prices are final in the downloaded intervals
+#'
+#' The day before the (local) date on which the latest file was generated;
+#' changes entered after generation only appear in the next file.
+#'
+#' @param intervals output of [goriva_get_history()]
+#' @return Date
+#' @export
+goriva_last_complete_day <- function(intervals) {
+  generated <- attr(intervals, "generated")
+  if (is.null(generated)) stop("intervals have no 'generated' attribute", call. = FALSE)
+  as.Date(generated, tz = goriva_tz) - 1
+}
 #' Parse and validate the raw goriva.si interval CSV
 #'
 #' Fails if the columns differ from the expected set or if any timestamp or
