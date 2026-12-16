@@ -7,6 +7,6 @@
 # * https://testthat.r-lib.org/articles/special-files.html
 
 library(testthat)
-library(gorivafetchR)
+library(GORIVAfetchR)
 
-test_check("gorivafetchR")
+test_check("GORIVAfetchR")

@@ -1,5 +1,5 @@
 
-# gorivafetchR
+# GORIVAfetchR
 
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/majazaloznik/gorivafetchR/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/majazaloznik/gorivafetchR/actions/workflows/R-CMD-check.yaml)
@@ -10,10 +10,10 @@ of the fetchR family of packages. Internal UMAR package for parsing dataseries f
 
 ## Installation
 
-You can install the development version of gorivafetchR from [GitHub](https://github.com/) with:
+You can install the development version of GORIVAfetchR from [GitHub](https://github.com/) with:
 
 ``` r
 # install.packages("pak")
-pak::pak("majazaloznik/gorivafetchR")
+pak::pak("majazaloznik/GORIVAfetchR")
 ```
 
