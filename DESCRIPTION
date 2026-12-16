@@ -19,6 +19,7 @@ Suggests:
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.0
 Imports: 
+    curl,
     data.table,
     DBI,
     httr2,
@@ -29,4 +30,3 @@ Imports:
 Remotes:
     majazaloznik/UMARaccessR,
     majazaloznik/UMARimportR
-
