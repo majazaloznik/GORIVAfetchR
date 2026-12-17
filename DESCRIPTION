@@ -1,16 +1,15 @@
 Package: GORIVAfetchR
 Type: Package
-Title: What the Package Does (Title Case)
+Title: Fetch goriva.si data for the Umar platform db.
 Version: 0.1.0
-Authors@R: c(
-    person(
-      "Jane", "Doe",
-      email = "jane@example.com",
-      role = c("aut", "cre")
-    )
+Authors@R: person(
+    "Maja", "Zaloznik",
+    role = c("aut", "cre"),
+    email = "maja.zaloznik@gmail.com",
+    comment = NULL
   )
-Description: More about what it does (maybe more than one line).
-    Continuation lines should be indented.
+Description: of the fetchR family of packages. 
+    Internal UMAR package for parsing dataseries from goriva.si and importing them into the platform database and calculating derived series.
 License: GPL (>= 3)
 Encoding: UTF-8
 LazyData: true
