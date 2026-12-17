@@ -6,6 +6,15 @@ goriva_tz <- "Europe/Ljubljana"
 #' @export
 GORIVA_MIN_PRICE <- 0.5
 
+#' Download the yearly price-interval CSV from goriva.si
+#'
+#' The file is regenerated nightly and holds every price interval of the year
+#' for every station and fuel. Intervals with an empty price mean the fuel was
+#' not sold; an empty \code{active_to} means the interval is still open.
+#'
+#' @param year integer year, e.g. 2026
+#' @return data frame of intervals, see \code{\link{goriva_parse_intervals}}
+#' @export
 goriva_get_intervals <- function(year) {
   path <- tempfile(fileext = ".csv")
   on.exit(unlink(path), add = TRUE)
@@ -21,6 +30,14 @@ goriva_get_intervals <- function(year) {
   out
 }
 
+#' Download and combine the interval files for several years
+#'
+#' Open intervals at the end of one year's file are closed by the station's
+#' next interval in the following year's file.
+#'
+#' @param years integer vector of years
+#' @return data frame of intervals, sorted by station, fuel and start time
+#' @export
 goriva_get_history <- function(years) {
   l <- lapply(sort(years), goriva_get_intervals)
   out <- do.call(rbind, l) |> goriva_close_open_intervals()
