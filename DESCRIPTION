@@ -1,6 +1,6 @@
 Package: GORIVAfetchR
 Type: Package
-Title: Fetch goriva.si data for the Umar platform db.
+Title: Fetch goriva.si data for the Umar platform db
 Version: 0.1.0
 Authors@R: person(
     "Maja", "Zaloznik",
