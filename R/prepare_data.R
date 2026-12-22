@@ -35,6 +35,7 @@ prepare_append_table <- function(daily, tbl_id, con, schema = "platform") {
 #' @export
 GORIVA_import_data_points <- function(con, intervals, schema = "platform",
                                       from = NULL, until = NULL) {
+  auto <- is.null(from)
   complete <- goriva_last_complete_day(intervals)
   until <- if (is.null(until)) complete else min(as.Date(until), complete)
   tbl_id <- get_goriva_table_id(con, schema)
@@ -53,7 +54,8 @@ GORIVA_import_data_points <- function(con, intervals, schema = "platform",
   insert <- prepare_append_table(daily, tbl_id, con, schema)
   res <- DBI::dbWithTransaction(con, {
     r <- UMARimportR::append_data_points(con, insert, schema)
-    if (sum(r$count) == 0) stop("FUEL_PRICES: no data points inserted; rolled back", call. = FALSE)
+    if (sum(r$count) == 0 && auto)
+      stop("FUEL_PRICES: no data points inserted; rolled back", call. = FALSE)
     r
   })
   skipped <- nrow(insert) - sum(res$count)
