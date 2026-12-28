@@ -7,6 +7,18 @@ goriva_tz <- "Europe/Ljubljana"
 #' @export
 GORIVA_PRICE_FACTOR <- 3
 
+#' Drop intervals that also appear in an earlier year's file
+#'
+#' Intervals spanning a year boundary can appear in two yearly files, the
+#' later one more up to date. Keeps the last occurrence of each id; `x` must
+#' be bound in ascending year order.
+#' @keywords internal
+goriva_dedupe_intervals <- function(x) {
+  dup <- duplicated(x$id, fromLast = TRUE)
+  if (any(dup)) message("Dropped ", sum(dup), " intervals repeated in an earlier year's file")
+  x[!dup, ]
+}
+
 #' Flag plausible prices relative to the median of their period
 #'
 #' @param price numeric prices (no NA)
@@ -53,7 +65,9 @@ goriva_get_intervals <- function(year) {
 #' @export
 goriva_get_history <- function(years) {
   l <- lapply(sort(years), goriva_get_intervals)
-  out <- do.call(rbind, l) |> goriva_close_open_intervals()
+  out <- do.call(rbind, l) |>
+    goriva_dedupe_intervals() |>
+    goriva_close_open_intervals()
   attr(out, "generated") <- attr(l[[length(l)]], "generated")
   out
 }
@@ -129,9 +143,8 @@ goriva_close_open_intervals <- function(intervals) {
   next_from <- x$from[nxt]
   overlap <- same_key & !is.na(x$to) & x$to > next_from
   if (any(overlap)) {
-    stop(sum(overlap), " overlapping price intervals, e.g. station ",
-         x$station_id[which(overlap)[1]], ", fuel ", x$fuel[which(overlap)[1]],
-         call. = FALSE)
+    message("Truncated ", sum(overlap), " overlapping intervals at the start of the next one")
+    x$to[overlap] <- next_from[overlap]
   }
   fix <- same_key & is.na(x$to)
   x$to[fix] <- next_from[fix]

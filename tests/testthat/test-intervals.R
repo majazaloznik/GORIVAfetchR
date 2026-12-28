@@ -34,11 +34,12 @@ test_that("open intervals are closed by the next interval at year boundary", {
   expect_true(is.na(y$to[3]))
 })
 
-test_that("overlapping intervals fail", {
+test_that("overlapping intervals are truncated with a message", {
   x <- make_intervals(c("1", "1"), "95",
                       c("2026-01-01 00:00:00", "2026-01-02 00:00:00"),
                       c("2026-01-03 00:00:00", NA), c(1.4, 1.5))
-  expect_error(goriva_close_open_intervals(x), "1 overlapping")
+  expect_message(y <- goriva_close_open_intervals(x), "Truncated 1 overlapping")
+  expect_equal(y$to[1], y$from[2])
 })
 
 test_that("daily price is the price in force at `at`", {
@@ -87,3 +88,20 @@ test_that("plausibility is relative to the period median", {
   expect_equal(goriva_valid_price(c(10, 10, 31), rep("d", 3)),
                c(TRUE, TRUE, FALSE))                            # moves with level
 })
+
+test_that("overlapping intervals are truncated with a message", {
+  x <- make_intervals(c("1", "1"), "95",
+                      c("2026-01-01 00:00:00", "2026-01-02 00:00:00"),
+                      c("2026-01-03 00:00:00", NA), c(1.4, 1.5))
+  expect_message(y <- goriva_close_open_intervals(x), "Truncated 1 overlapping")
+  expect_equal(y$to[1], y$from[2])
+})
+
+test_that("intervals repeated across yearly files keep the later version", {
+  x <- make_intervals("1", "95", "2020-10-05 00:00:00", c(NA, "2025-01-03 00:00:00"), 1.5)
+  x$id <- c("7", "7")
+  expect_message(y <- goriva_dedupe_intervals(x), "Dropped 1")
+  expect_false(is.na(y$to))
+})
+
+
