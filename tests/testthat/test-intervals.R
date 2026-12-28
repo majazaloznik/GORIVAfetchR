@@ -56,7 +56,7 @@ test_that("not-sold fuels are omitted and placeholders dropped", {
   x <- make_intervals(c("1", "2", "3"), "95", "2026-07-01 00:00:00", NA,
                       c(NA, 0.001, 1.5))
   expect_message(d <- intervals_to_daily(x, as.Date("2026-07-01")),
-                 "Dropped 1 placeholder")
+                 "Dropped 1 price")
   expect_equal(d$station_id, "3")
 })
 
@@ -71,4 +71,19 @@ test_that("live CSV downloads and parses", {
   x <- goriva_get_intervals(2026)
   expect_gt(nrow(x), 1000)
   expect_true(all(c("95", "dizel") %in% x$fuel))
+})
+
+test_that("prices far from the daily median are dropped", {
+  x <- make_intervals(as.character(1:5), "95", "2026-07-01 00:00:00", NA,
+                      c(1020, 1.5, 1.4, 1.6, 0.001))
+  expect_message(d <- intervals_to_daily(x, as.Date("2026-07-01")), "Dropped 2 prices")
+  expect_equal(d$station_id, c("2", "3", "4"))
+})
+
+
+test_that("plausibility is relative to the period median", {
+  expect_equal(goriva_valid_price(c(1, 1, 1, 2.9, 3.1, 0.34, 0.33), rep("d", 7)),
+               c(TRUE, TRUE, TRUE, TRUE, FALSE, TRUE, FALSE))   # median 1: [1/3, 3]
+  expect_equal(goriva_valid_price(c(10, 10, 31), rep("d", 3)),
+               c(TRUE, TRUE, FALSE))                            # moves with level
 })

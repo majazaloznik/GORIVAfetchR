@@ -4,10 +4,12 @@
 \alias{goriva_series_keys}
 \title{Station-fuel pairs that have at least one real price}
 \usage{
-goriva_series_keys(intervals, min_price = GORIVA_MIN_PRICE)
+goriva_series_keys(intervals, max_ratio = GORIVA_PRICE_FACTOR)
 }
 \arguments{
 \item{intervals}{output of [goriva_get_history()]}
+
+\item{max_ratio}{maximum ratio valid price ratio}
 
 \item{min_price}{prices below this are placeholders}
 }

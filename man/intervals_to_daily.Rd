@@ -8,7 +8,7 @@ intervals_to_daily(
   intervals,
   dates,
   at = "12:00:00",
-  min_price = GORIVA_MIN_PRICE
+  max_ratio = GORIVA_PRICE_FACTOR
 )
 }
 \arguments{
@@ -18,7 +18,8 @@ intervals_to_daily(
 
 \item{at}{local time of day, "HH:MM:SS"}
 
-\item{min_price}{prices below this are treated as placeholders}
+\item{max_ratio}{prices below or above this factor x madian price this are treated as
+placeholders or typos}
 }
 \value{
 data frame with \code{station_id}, \code{fuel}, \code{period_id}

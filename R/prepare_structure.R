@@ -30,11 +30,12 @@ get_dim_id <- function(tbl_id, dimension, con, schema = "platform") {
 #'
 #' @param intervals output of [goriva_get_history()]
 #' @param min_price prices below this are placeholders
+#' @param max_ratio maximum ratio valid price ratio
 #' @return data frame with station_id and fuel, sorted
 #' @keywords internal
-goriva_series_keys <- function(intervals, min_price = GORIVA_MIN_PRICE) {
-  x <- intervals[!is.na(intervals$price) & intervals$price >= min_price,
-                 c("station_id", "fuel")]
+goriva_series_keys <- function(intervals, max_ratio  = GORIVA_PRICE_FACTOR) {
+  x <- intervals[!is.na(intervals$price), ]
+  x <- x[goriva_valid_price(x$price, format(x$from, "%Y-%m"), max_ratio), c("station_id", "fuel")]
   x <- unique(x)
   x <- x[order(as.integer(x$station_id), x$fuel), ]
   rownames(x) <- NULL
@@ -91,8 +92,10 @@ prepare_table_table <- function(con, schema = "platform") {
     data = cfg$csv_url,
     method = paste0("Price in force at ", cfg$at, " Europe/Ljubljana each day, ",
                     "from goriva.si price intervals (start inclusive, end exclusive)"),
-    excluded = paste0("fuel not sold (empty price); placeholder prices below ",
-                      GORIVA_MIN_PRICE),
+    excluded = paste0("fuel not sold (empty price); prices more than ", GORIVA_PRICE_FACTOR,
+                      "x above or below the median of all fuels that day ",
+                      "(placeholders, entry errors); overlapping intervals cut at ",
+                      "the start of the next one"),
     attribution = "Vir: goriva.si"), auto_unbox = TRUE)
   data.frame(code = cfg$table_code, name = cfg$table_name,
              source_id = get_goriva_source_id(con, schema), url = cfg$source_url,

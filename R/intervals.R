@@ -2,9 +2,22 @@
 #' @keywords internal
 goriva_tz <- "Europe/Ljubljana"
 
-#' Prices below this are distributor placeholders (e.g. 0.001), not prices
+#' Prices more than this factor above or below the median price of all fuels
+#' in the same period are treated as placeholders or entry errors
 #' @export
-GORIVA_MIN_PRICE <- 0.5
+GORIVA_PRICE_FACTOR <- 3
+
+#' Flag plausible prices relative to the median of their period
+#'
+#' @param price numeric prices (no NA)
+#' @param period grouping vector, e.g. day or month
+#' @param max_ratio  allowed ratio to the period median, both ways
+#' @return logical, TRUE for plausible prices
+#' @keywords internal
+goriva_valid_price <- function(price, period, max_ratio  = GORIVA_PRICE_FACTOR) {
+  m <- stats::ave(price, period, FUN = stats::median)
+  price >= m / max_ratio  & price <= m * max_ratio
+}
 
 #' Download the yearly price-interval CSV from goriva.si
 #'
@@ -136,12 +149,13 @@ goriva_close_open_intervals <- function(intervals) {
 #' @param intervals data frame from \code{\link{goriva_get_history}}
 #' @param dates Date vector of days to compute
 #' @param at local time of day, "HH:MM:SS"
-#' @param min_price prices below this are treated as placeholders
+#' @param max_ratio  prices below or above this factor x madian price this are treated as
+#' placeholders or typos
 #' @return data frame with \code{station_id}, \code{fuel}, \code{period_id}
 #'   ("YYYY-MM-DD") and \code{value}
 #' @export
 intervals_to_daily <- function(intervals, dates, at = "12:00:00",
-                               min_price = GORIVA_MIN_PRICE) {
+                               max_ratio  = GORIVA_PRICE_FACTOR) {
   dates <- as.Date(dates)
   out <- lapply(seq_along(dates), \(i) {
     t <- as.POSIXct(paste(dates[i], at), tz = goriva_tz)
@@ -155,9 +169,10 @@ intervals_to_daily <- function(intervals, dates, at = "12:00:00",
     x
   }) |>
     (\(l) do.call(rbind, l))()
-  low <- out$price < min_price
-  if (any(low)) message("Dropped ", sum(low), " placeholder prices below ", min_price)
-  out <- out[!low, ]
+  ok <- goriva_valid_price(out$price, out$period_id, max_ratio)
+  if (any(!ok)) message("Dropped ", sum(!ok), " prices more than ", max_ratio,
+                        "x off the daily median")
+  out <- out[ok, ]
   rownames(out) <- NULL
   data.frame(station_id = out$station_id, fuel = out$fuel,
              period_id = out$period_id, value = out$price)
