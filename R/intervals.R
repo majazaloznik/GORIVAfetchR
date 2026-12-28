@@ -14,6 +14,8 @@ GORIVA_PRICE_FACTOR <- 3
 #' be bound in ascending year order.
 #' @keywords internal
 goriva_dedupe_intervals <- function(x) {
+  if (!"id" %in% names(x) || anyNA(x$id))
+    stop("intervals have no complete `id` column", call. = FALSE)
   dup <- duplicated(x$id, fromLast = TRUE)
   if (any(dup)) message("Dropped ", sum(dup), " intervals repeated in an earlier year's file")
   x[!dup, ]
@@ -105,6 +107,7 @@ goriva_parse_intervals <- function(df) {
   }
   fmt <- "%Y-%m-%d %H:%M:%S"
   out <- data.frame(
+    id           = df$id,
     station_id   = df$place__id,
     station_name = df$place__name,
     franchise    = df$place__franchise__name,

@@ -104,4 +104,8 @@ test_that("intervals repeated across yearly files keep the later version", {
   expect_false(is.na(y$to))
 })
 
-
+test_that("dedupe fails without ids", {
+  x <- make_intervals("1", "95", "2026-07-01 00:00:00", NA, 1.5)
+  x$id <- NULL
+  expect_error(goriva_dedupe_intervals(x), "no complete `id`")
+})
