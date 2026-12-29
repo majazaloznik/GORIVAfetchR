@@ -10,8 +10,6 @@ goriva_series_keys(intervals, max_ratio = GORIVA_PRICE_FACTOR)
 \item{intervals}{output of [goriva_get_history()]}
 
 \item{max_ratio}{maximum ratio valid price ratio}
-
-\item{min_price}{prices below this are placeholders}
 }
 \value{
 data frame with station_id and fuel, sorted

@@ -4,10 +4,12 @@
 \alias{goriva_get_history}
 \title{Download and combine the interval files for several years}
 \usage{
-goriva_get_history(years)
+goriva_get_history(years, active = goriva_get_active_stations())
 }
 \arguments{
 \item{years}{integer vector of years}
+
+\item{active}{ids of currently active stations}
 }
 \value{
 data frame of intervals, sorted by station, fuel and start time

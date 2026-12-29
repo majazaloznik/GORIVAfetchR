@@ -56,6 +56,46 @@ goriva_get_intervals <- function(year) {
   attr(out, "generated") <- curl::parse_date(lm)
   out
 }
+#' Ids of stations currently listed on goriva.si
+#' @return character vector of station ids
+#' @export
+goriva_get_active_stations <- function() {
+  ids <- character()
+  page <- 1
+  repeat {
+    j <- goriva_get_json("api/v1/search/", page = page)
+    ids <- c(ids, vapply(j$results, \(s) as.character(s$pk), character(1)))
+    if (is.null(j$`next`)) break
+    page <- page + 1
+  }
+  if (length(ids) == 0) stop("goriva.si lists no active stations", call. = FALSE)
+  ids
+}
+
+#' End open intervals of stations no longer listed on goriva.si
+#'
+#' A closed station's last prices stay open in the CSV indefinitely. For
+#' stations missing from the active list, open intervals end at the station's
+#' last recorded activity (any fuel) plus `grace`.
+#'
+#' @param intervals output of [goriva_close_open_intervals()]
+#' @param active character ids from [goriva_get_active_stations()]
+#' @param grace difftime added after the last activity, default 28 days
+#'   (the 99.9th percentile of closed interval lengths for the main fuels)
+#' @return intervals with stale open intervals closed
+#' @keywords internal
+goriva_close_stale_stations <- function(intervals, active, grace = as.difftime(28, units = "days")) {
+  activity <- pmax(intervals$from, intervals$to, na.rm = TRUE)
+  last <- stats::ave(as.numeric(activity), intervals$station_id, FUN = max)
+  stale <- is.na(intervals$to) & !intervals$station_id %in% active
+  if (any(stale)) {
+    message("Closed ", sum(stale), " open intervals at ",
+            length(unique(intervals$station_id[stale])), " stations no longer on goriva.si")
+    intervals$to[stale] <- as.POSIXct(last[stale], origin = "1970-01-01", tz = goriva_tz) + grace
+  }
+  intervals
+}
+
 
 #' Download and combine the interval files for several years
 #'
@@ -63,13 +103,15 @@ goriva_get_intervals <- function(year) {
 #' next interval in the following year's file.
 #'
 #' @param years integer vector of years
+#' @param active ids of currently active stations
 #' @return data frame of intervals, sorted by station, fuel and start time
 #' @export
-goriva_get_history <- function(years) {
+goriva_get_history <- function(years, active = goriva_get_active_stations()) {
   l <- lapply(sort(years), goriva_get_intervals)
   out <- do.call(rbind, l) |>
     goriva_dedupe_intervals() |>
-    goriva_close_open_intervals()
+    goriva_close_open_intervals() |>
+    goriva_close_stale_stations(active)
   attr(out, "generated") <- attr(l[[length(l)]], "generated")
   out
 }

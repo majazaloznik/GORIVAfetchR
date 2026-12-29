@@ -29,7 +29,6 @@ get_dim_id <- function(tbl_id, dimension, con, schema = "platform") {
 #' Station-fuel pairs that have at least one real price
 #'
 #' @param intervals output of [goriva_get_history()]
-#' @param min_price prices below this are placeholders
 #' @param max_ratio maximum ratio valid price ratio
 #' @return data frame with station_id and fuel, sorted
 #' @keywords internal

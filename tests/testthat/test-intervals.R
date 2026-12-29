@@ -109,3 +109,12 @@ test_that("dedupe fails without ids", {
   x$id <- NULL
   expect_error(goriva_dedupe_intervals(x), "no complete `id`")
 })
+
+test_that("open intervals of delisted stations end after last activity plus grace", {
+  x <- make_intervals(c("1", "1", "2"), c("95", "100", "95"),
+                      c("2024-01-01 00:00:00", "2024-03-01 00:00:00", "2024-01-01 00:00:00"),
+                      c(NA, "2024-04-01 00:00:00", NA), c(1.5, 1.8, 1.5))
+  expect_message(y <- goriva_close_stale_stations(x, active = "2"), "Closed 1 open")
+  expect_equal(y$to[1], as.POSIXct("2024-04-29 00:00:00", tz = "Europe/Ljubljana"))
+  expect_true(is.na(y$to[3]))                     # active station untouched
+})
