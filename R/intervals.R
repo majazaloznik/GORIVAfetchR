@@ -107,7 +107,13 @@ goriva_close_stale_stations <- function(intervals, active, grace = as.difftime(2
 #' @return data frame of intervals, sorted by station, fuel and start time
 #' @export
 goriva_get_history <- function(years, active = goriva_get_active_stations()) {
-  l <- lapply(sort(years), goriva_get_intervals)
+  l <- lapply(sort(years), \(y) tryCatch(goriva_get_intervals(y),
+                                         httr2_http_404 = \(e) {
+                                           if (y == max(years) && format(Sys.Date(), "%m") == "01") {
+                                             message("goriva.si has no ", y, ".csv yet"); NULL
+                                           } else stop(e)
+                                         }))
+  l <- Filter(Negate(is.null), l)
   out <- do.call(rbind, l) |>
     goriva_dedupe_intervals() |>
     goriva_close_open_intervals() |>
